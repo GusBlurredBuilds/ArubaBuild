@@ -74,7 +74,7 @@ const X=[
 ['hip','Hip Flexor Raises (each leg)',5,2,10,10,'add',2.5,0]];
 const WK={'Push':['dbinc','mcp','pec','msp','lat','tri','cru'],
 'Pull':['apu','lpd','csr','tbr','mcu','bcu','cru'],
-'Upper':['dbinc','apu','msp','lat','csr','mcu','tri','cru'],
+'Upper':['dbinc','mcp','apu','msp','lat','csr','mcu','tri','cru'],
 'Lower 1':['sq','rdl','ham','leg','hlr'],
 'Lower 2':['gob','rlu','drd','ply','hip']};
 const SUB={'Lower 1':'Heavy','Lower 2':'Athletic'};
@@ -112,7 +112,7 @@ function hit(id){const d=gd(id);for(let i=0;i<S.ex[id].s;i++)(d.sets[i]=d.sets[i
 function ew(id){const e=S.ex[id];if(e.r=='var'){e.v=e.v=='Knees up'?'Straight leg':'Knees up';save();go();return}
 const w=prompt(e.n+' weight (lb)',e.w);if(w===null||isNaN(parseFloat(w)))return;e.w=parseFloat(w);
 const i=prompt('Increment when target hit (lb)',e.inc);if(i!==null&&!isNaN(parseFloat(i)))e.inc=parseFloat(i);save();go()}
-function fin(){const ex={},msg=[];
+function fin(){const ex={},msg=[],st=gd('_st').c?1:0;
 for(const id of WK[cur]){const d=gd(id),e=S.ex[id],v=e.r=='var';
 if(!d.sets.some(t=>t&&(t.r||t.dr)))continue;
 const q=Array.from({length:e.s},(_,i)=>{const t=d.sets[i]||{},o={w:v?0:(t.w!=null?t.w:e.w),r:t.r||0};if(t.o&&t.dr){o.dw=t.dw||0;o.dr=t.dr}return o});
@@ -121,8 +121,8 @@ const ok=q.every(t=>t.r>=e.hi&&(v||(e.r=='drop'?t.w<=e.w:t.w>=e.w)))&&(!e.c||d.c
 if(ok){if(e.r=='add'){e.w=r1(Math.min(...q.map(t=>t.w))+e.inc);msg.push(e.n+' to '+e.w+' lb')}
 else if(e.r=='drop'){e.w=Math.max(0,r1(Math.max(...q.map(t=>t.w))-e.inc));msg.push(e.n+' assist to '+e.w+' lb')}
 else{e.v='Straight leg';msg.push(e.n+' to straight leg')}}}
-if(!Object.keys(ex).length){toast('Log at least one set first');return}
-S.log.push({d:today(),k:cur,ex});S.dr={};save();window.scrollTo(0,0);
+if(!Object.keys(ex).length&&!st){toast('Log at least one set first');return}
+S.log.push({d:today(),k:cur,ex,st});S.dr={};save();window.scrollTo(0,0);
 toast(msg.length?'Target hit: '+msg.join(', '):'Saved. No targets hit yet, same weights next time');go()}
 function vTrain(){
 let h='<div class="chips">'+Object.keys(WK).map(k=>`<button class="chip ${k==cur?'on':''}" onclick="cur='${k}';go()">${k}${SUB[k]?' ('+SUB[k]+')':''}</button>`).join('')+'</div>';
@@ -136,7 +136,7 @@ if(t.o&&!v)rows+=`<div class="sr dr"><span class="sn">↳</span><input type="num
 return `<div class="card"><div class="row"><b>${e.n}</b><button class="wt" onclick="ew('${id}')">${wtTxt(e)}</button></div>
 <div class="mut">${e.s}×${rr(e)}${e.r=='drop'?' · lower assist when hit':''}${l?' · last '+l:''}</div>${rows}
 <div class="row" style="margin-top:8px">${e.c?`<label><input type="checkbox" ${d.c?'checked':''} onchange="sc('${id}',this.checked)"> ${e.c}</label>`:'<span></span>'}<button class="sm" onclick="hit('${id}')">All sets hit</button></div></div>`}).join('');
-return h+'<button class="pri" onclick="fin()">Finish workout</button>'}
+return h+`<div class="card"><label class="row"><span>30 min Stairmaster</span><input type="checkbox" ${gd('_st').c?'checked':''} onchange="sc('_st',this.checked)"></label></div><button class="pri" onclick="fin()">Finish workout</button>`}
 function goal(d){const s=S.set,t=days(s.sd,s.gd)||1;return s.sw-(s.sw-s.gw)*Math.min(1,Math.max(0,days(s.sd,d)/t))}
 function chart(){const s=S.set,t=days(s.sd,s.gd)||1,W=340,H=180,L=34,R=8,T=8,B=20;
 const all=S.bw.map(b=>b.w).concat([s.sw,s.gw]),mn=Math.floor(Math.min(...all)-3),mx=Math.ceil(Math.max(...all)+3);
@@ -188,10 +188,17 @@ Object.keys(WK).forEach(k=>{o.push('',k.toUpperCase()+(SUB[k]?' ('+SUB[k]+')':''
 return o.join('\n')}
 function ex_(k){const t=$('#dt');t.value=k=='j'?JSON.stringify(S):note();t.select();const ok=()=>toast(k=='j'?'Backup copied. Paste it somewhere safe.':'Copied. Paste it into Notes.'),no=()=>toast('Select all in the box and copy it');try{navigator.clipboard.writeText(t.value).then(ok,no)}catch(e){no()}}
 function im_(){try{const o=JSON.parse($('#dt').value);if(!o.ex||!o.log)throw 0;S=o;save();toast('Imported');go()}catch(e){toast('That does not look like a backup')}}
-let dc=-1;
+let dc=-1,xo=0;
 function delWk(i){if(dc===i){S.log.splice(i,1);dc=-1;save();go()}else{dc=i;go();setTimeout(()=>{if(dc===i){dc=-1;go()}},4000)}}
+function noteText(){return 'ARUBA LIFT LOG\n\n'+S.log.slice().reverse().map(l=>sh(l.d)+' - '+l.k+'\n'+Object.keys(l.ex).map(id=>'- '+S.ex[id].n+': '+fe(id,l.ex[id])).join('\n')+(l.st?'\n- Stairmaster 30 min: done':'')).join('\n\n')}
+function cpx(){const t=$('#xn'),v=t.value,f=()=>{t.select();t.setSelectionRange(0,99999);let ok=0;try{ok=document.execCommand('copy')}catch(e){}toast(ok?'Copied':'Hold the text to copy')};
+if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(v).then(()=>toast('Copied'),f);else f()}
+function shx(){const v=$('#xn').value;if(navigator.share)navigator.share({title:'Aruba lift log',text:v}).catch(()=>{});else cpx()}
 function vH(){if(!S.log.length)return '<div class="card mut">No workouts logged yet.</div>';
-return S.log.map((l,i)=>[l,i]).reverse().map(([l,i])=>`<div class="card"><div class="row"><b>${l.k}</b><span><span class="mut">${sh(l.d)}</span> <button class="sm" style="${dc==i?'background:var(--bad);color:#fff':'color:var(--bad)'}" onclick="delWk(${i})">${dc==i?'Tap again to delete':'Delete'}</button></span></div>${Object.keys(l.ex).map(id=>`<div class="mut">${S.ex[id].n}: ${fe(id,l.ex[id])}</div>`).join('')}</div>`).join('')}
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+let h=`<div class="row" style="margin-bottom:8px"><b>History</b><button class="sm" onclick="xo=!xo;go()">${xo?'Close':'Export note'}</button></div>`;
+if(xo)h+=`<div class="card"><textarea id="xn" readonly style="height:260px">${esc(noteText())}</textarea><div class="row" style="margin-top:8px"><button class="sm" onclick="cpx()">Copy</button><button class="sm" onclick="shx()">Share</button></div></div>`;
+return h+S.log.map((l,i)=>[l,i]).reverse().map(([l,i])=>`<div class="card"><div class="row"><b>${l.k}</b><span><span class="mut">${sh(l.d)}</span> <button class="sm" style="${dc==i?'background:var(--bad);color:#fff':'color:var(--bad)'}" onclick="delWk(${i})">${dc==i?'Tap again to delete':'Delete'}</button></span></div>${Object.keys(l.ex).map(id=>`<div class="mut">${S.ex[id].n}: ${fe(id,l.ex[id])}</div>`).join('')}${l.st?'<div class="mut">Stairmaster 30 min ✓</div>':''}</div>`).join('')}
 
 const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DF=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],SCHED=[null,'Push','Pull','Lower 1',null,'Upper','Lower 2'],ORD=[1,2,3,4,5,6,0];
 let pd=(new Date().getDay()+6)%7;
@@ -199,7 +206,7 @@ function vP(){const td=new Date().getDay();
 let h='<div class="wk">'+ORD.map((n,i)=>`<button class="dy ${i==pd?'on':''} ${n==td?'td':''}" onclick="pd=${i};go()"><b>${DN[n]}</b><span>${SCHED[n]||'Rest'}</span></button>`).join('')+'</div>';
 const n=ORD[pd],k=SCHED[n];
 if(!k)return h+`<div class="card"><b>${DF[n]}: Rest</b><div class="mut">No lifting today.</div></div>`;
-return h+`<div class="card"><div class="row"><b>${DF[n]}: ${k}${SUB[k]?' ('+SUB[k]+')':''}</b><span class="mut">${WK[k].length} exercises</span></div>`+WK[k].map((id,i)=>{const e=S.ex[id];return `<div class="row pl"><div><span class="mut">${i+1}.</span> ${e.n}${e.c?' <span class="mut">· '+e.c+'</span>':''}</div><div style="text-align:right"><div>${e.s}×${rr(e)}</div><div class="mut">${wtTxt(e)}</div></div></div>`}).join('')+`<button class="pri" onclick="cur='${k}';go('train')">Start ${k}</button></div>`}
+return h+`<div class="card"><div class="row"><b>${DF[n]}: ${k}${SUB[k]?' ('+SUB[k]+')':''}</b><span class="mut">${WK[k].length} exercises</span></div>`+WK[k].map((id,i)=>{const e=S.ex[id];return `<div class="row pl"><div><span class="mut">${i+1}.</span> ${e.n}${e.c?' <span class="mut">· '+e.c+'</span>':''}</div><div style="text-align:right"><div>${e.s}×${rr(e)}</div><div class="mut">${wtTxt(e)}</div></div></div>`}).join('')+`<div class="row pl"><div><span class="mut">+</span> Stairmaster</div><div>30 min</div></div><button class="pri" onclick="cur='${k}';go('train')">Start ${k}</button></div>`}
 function go(t){if(t){tab=t;window.scrollTo(0,0)}const c=days(today(),S.set.gd);
 $('#cd').textContent=c>0?c+' days to Aruba · Feb 19':'Aruba time';
 $('#nv').innerHTML=[['train','Train'],['plan','Plan'],['w','Weight'],['l','Lifts'],['h','History']].map(a=>`<button class="${tab==a[0]?'on':''}" onclick="go('${a[0]}')">${a[1]}</button>`).join('');
